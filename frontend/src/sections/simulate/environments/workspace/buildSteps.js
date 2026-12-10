@@ -81,10 +81,13 @@ const BUILD_STEPS = [
   { no: 12, phase: "checks", stage: "cleaning_up", label: "Cleaning up" },
 ];
 
+export const HELD_FOR_CHECK_STAGE = "waiting_for_agent_check";
+
 const BEFORE_FIRST_STEP = new Set([
   "queued",
   "admitted",
   "received",
+  HELD_FOR_CHECK_STAGE,
   "acquiring_source",
 ]);
 

@@ -30,6 +30,7 @@ export default function BuildStrip({
   startedAt,
   readsAgent,
   onOpenLogs,
+  heldFor,
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -38,6 +39,7 @@ export default function BuildStrip({
   }, []);
   const phase = phaseOfStep(step);
   const started = startedAt ? Date.parse(startedAt) : NaN;
+  const held = heldFor !== undefined && !stopping;
   return (
     <Box sx={{ px: 2, pt: 1.5, flexShrink: 0 }}>
       <Box
@@ -68,12 +70,14 @@ export default function BuildStrip({
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {(stopping ? BUILD_COPY.stoppingLine : BUILD_COPY.line)(
-              name,
-              phase?.label,
-              step?.label,
-            )}
-            {step && (
+            {held
+              ? BUILD_COPY.heldLine(heldFor)
+              : (stopping ? BUILD_COPY.stoppingLine : BUILD_COPY.line)(
+                  name,
+                  phase?.label,
+                  step?.label,
+                )}
+            {step && !held && (
               <Box
                 component="span"
                 sx={{ color: "text.tertiary", fontWeight: 500 }}
@@ -87,9 +91,11 @@ export default function BuildStrip({
           >
             {stopping
               ? BUILD_COPY.stoppingAfter
-              : Number.isFinite(started)
-                ? BUILD_COPY.after(elapsedWords(now - started))
-                : BUILD_COPY.afterNoClock}
+              : held
+                ? BUILD_COPY.heldAfter
+                : Number.isFinite(started)
+                  ? BUILD_COPY.after(elapsedWords(now - started))
+                  : BUILD_COPY.afterNoClock}
           </Typography>
           {onOpenLogs && (
             <Button
@@ -101,7 +107,7 @@ export default function BuildStrip({
             </Button>
           )}
         </Stack>
-        {step && (
+        {step && !held && (
           <BuildPhaseTable rows={phaseRows(step, { stopping, readsAgent })} />
         )}
       </Box>
@@ -120,4 +126,5 @@ BuildStrip.propTypes = {
   startedAt: PropTypes.string,
   readsAgent: PropTypes.bool,
   onOpenLogs: PropTypes.func,
+  heldFor: PropTypes.string,
 };

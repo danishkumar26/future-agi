@@ -18,6 +18,7 @@ from simulate.services.harness_design_review import (
     reopen_reading,
     stored_review,
 )
+from simulate.services.harness_held_builds import ended_at_hold
 from simulate.services.harness_reviewed_builds import sourced
 from simulate.services.hosted_harness import HostedHarnessError
 
@@ -39,6 +40,7 @@ def retryable(job: HostedHarnessJob) -> bool:
         and not _read_for_good(job)
         and not _sources_unaccepted(job)
         and not _design_unapproved(job)
+        and not ended_at_hold(job)
     )
 
 
@@ -218,6 +220,13 @@ def retry_failed_build(
                 "build_retry_sources_unaccepted",
                 "This build's sources were never accepted; build again and "
                 "review them with the design",
+                status_code=409,
+            )
+        if ended_at_hold(locked):
+            raise HostedHarnessError(
+                "build_retry_version_not_checked",
+                "This build's agent version never passed its check; build again"
+                " from a version that passed",
                 status_code=409,
             )
         if _design_unapproved(locked):

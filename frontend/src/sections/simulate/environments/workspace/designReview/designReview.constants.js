@@ -207,6 +207,9 @@ export const BUILD_COPY = {
       .filter(Boolean)
       .join(" · "),
   stoppingAfter: "Stopping takes a moment",
+  heldLine: (label) =>
+    `Waiting for ${label || "the agent version"}'s check before the build starts`,
+  heldAfter: "Nothing is built if the check fails",
   count: (no, total) => ` · ${no} of ${total}`,
   after: (elapsed) => `Runs start once it's ready · ${elapsed} so far`,
   afterNoClock: "Runs start once it's ready",
