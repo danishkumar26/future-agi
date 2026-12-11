@@ -4208,7 +4208,8 @@ def delete_environment(
     job: HostedHarnessJob, *, reason: str = DELETE_CANCEL_REASON
 ) -> None:
     """Hide an environment and request cleanup for every live hosted sandbox. One still
-    waiting for its design to be approved never started, so it is closed in place."""
+    waiting for its design to be approved, or held for its version's check, never
+    started, so it is closed in place."""
     from simulate.temporal.client import cancel_hosted_harness_gateway_workflow
 
     jobs_to_cancel = []
@@ -4308,16 +4309,22 @@ def _close_build_source_review(job: HostedHarnessJob) -> None:
 
 def _never_started(job: HostedHarnessJob) -> bool:
     from simulate.services.harness_design_review import design_review_pending
+    from simulate.services.harness_held_builds import is_held
 
-    return job.state == HostedHarnessJob.State.RECEIVED and design_review_pending(job)
+    return job.state == HostedHarnessJob.State.RECEIVED and (
+        design_review_pending(job) or is_held(job)
+    )
 
 
 def _close_unstarted(job: HostedHarnessJob, reason: str) -> None:
     from simulate.services.harness_design_review import close_open_review
+    from simulate.services.harness_held_builds import is_held, unheld_payload
 
     validate_cancellation_reason(reason)
     if close_open_review(job):
         _close_build_source_review(job)
+    if is_held(job):
+        job.payload = unheld_payload(job)
     now = timezone.now()
     job.state = HostedHarnessJob.State.CANCELED
     job.cancel_requested_at = now
@@ -4413,12 +4420,14 @@ def request_cancellation(job: HostedHarnessJob, reason: str) -> HostedHarnessJob
         }:
             return locked
         from simulate.services.harness_design_review import close_open_review
+        from simulate.services.harness_held_builds import is_held
 
         closed_review = close_open_review(locked)
         if closed_review:
             _close_build_source_review(locked)
-        if locked.state == HostedHarnessJob.State.PARKED:
-            # A parked copy has no sandbox or workflow left to stop: it ends here.
+        if locked.state == HostedHarnessJob.State.PARKED or is_held(locked):
+            # A parked copy or a held build has no sandbox or workflow to stop: it
+            # ends here.
             now = timezone.now()
             locked.cancel_requested_at = now
             locked.cancel_reason = reason
